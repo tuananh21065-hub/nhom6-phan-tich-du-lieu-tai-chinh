@@ -1,0 +1,20 @@
+[Dữ liệu mô phỏng phục vụ học tập và kiểm thử hệ thống RAG]
+
+BẢN TIN NHẬN ĐỊNH THỊ TRƯỜNG CHỨNG KHOÁN VIỆT NAM THÁNG 10/2025
+Nguồn tổng hợp: Phòng Phân tích Đầu tư (Dữ liệu giả định minh họa)
+Ngày cập nhật: 25/10/2025
+
+1. Diễn biến chỉ số VN-Index và thanh khoản
+Trong tháng 10/2025, thị trường chứng khoán Việt Nam giao dịch giằng co với biên độ hẹp trong vùng 1.265 - 1.315 điểm. Kết thúc tuần giao dịch thứ ba của tháng 10, chỉ số VN-Index đóng cửa tại mốc 1.288,4 điểm, tăng 1,8% so với cuối tháng 9/2025. Thanh khoản khớp lệnh bình quân trên sàn HOSE đạt 19.450 tỷ đồng mỗi phiên, giảm nhẹ 6,2% so với mức bình quân 20.735 tỷ đồng của tháng trước do tâm lý thận trọng trước mùa công bố báo cáo tài chính Quý III.
+
+2. Giao dịch khối ngoại và dòng tiền
+Khối ngoại duy trì xu hướng bán ròng nhẹ với tổng giá trị bán ròng lũy kế từ đầu tháng 10 đến ngày 24/10 đạt 2.180 tỷ đồng trên sàn HOSE, tập trung ở nhóm bất động sản dân cư và thép. Ngược lại, nhà đầu tư tổ chức trong nước và các quỹ ETF nội giải ngân ròng khoảng 1.650 tỷ đồng, giúp cân bằng cung cầu ở nhóm cổ phiếu vốn hóa lớn (VN30).
+
+3. Phân tích kỹ thuật: Vùng hỗ trợ và kháng cự
+Về mặt kỹ thuật, vùng hỗ trợ gần của VN-Index nằm tại 1.260 - 1.270 điểm (hội tụ đường trung bình động MA50 ngày), trong khi vùng hỗ trợ mạnh hơn nằm quanh 1.235 điểm. Ở chiều ngược lại, ngưỡng kháng cự tâm lý và kỹ thuật quan trọng được xác định tại vùng 1.310 - 1.320 điểm. Chỉ báo RSI (14 ngày) hiện dao động quanh mức 54, cho thấy trạng thái trung tính tích cực và chưa rơi vào vùng quá mua.
+
+4. Triển vọng các nhóm ngành nổi bật
+- Nhóm Ngân hàng: Được đánh giá tích cực nhờ tăng trưởng tín dụng toàn hệ thống đạt khoảng 10,4% tính đến giữa tháng 10 và định giá P/B trung bình ngành đang ở mức 1,52 lần, thấp hơn trung bình 5 năm (1,78 lần).
+- Nhóm Bán lẻ: Hưởng lợi từ sức mua nội địa phục hồi trong quý mua sắm cuối năm, doanh thu bán lẻ hàng hóa dự báo tăng 9% - 11% trong Quý IV/2025.
+- Nhóm Bất động sản Khu công nghiệp: Tỷ lệ lấp đầy tại các khu công nghiệp phía Nam duy trì trên 88%, giá thuê đất công nghiệp tăng bình quân 6,5% so với cùng kỳ nhờ dòng vốn FDI giải ngân đạt 18,9 tỷ USD trong 9 tháng.
+- Nhóm Công nghệ thông tin: Tiếp tục thu hút dòng tiền trung hạn nhờ câu chuyện chuyển đổi số, điện toán đám mây và xuất khẩu phần mềm AI.

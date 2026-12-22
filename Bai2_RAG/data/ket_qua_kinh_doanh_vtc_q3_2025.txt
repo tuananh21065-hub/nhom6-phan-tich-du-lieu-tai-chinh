@@ -1,0 +1,19 @@
+[Dữ liệu mô phỏng phục vụ học tập và kiểm thử hệ thống RAG]
+
+BẢN TIN KẾT QUẢ KINH DOANH QUÝ III/2025
+Doanh nghiệp: Công ty Cổ phần Công nghệ & Dữ liệu Việt Tech (Mã giả định: VTC)
+Ngày công bố: 20/10/2025
+
+1. Tổng quan kết quả hợp nhất Quý III/2025
+Trong Quý III/2025, Công ty Cổ phần Công nghệ & Dữ liệu Việt Tech (VTC) ghi nhận doanh thu thuần đạt 1.480 tỷ đồng, tăng 22,5% so với cùng kỳ năm 2024 (1.208 tỷ đồng). Lợi nhuận sau thuế thu nhập doanh nghiệp đạt 186 tỷ đồng, tăng 28,3% so với cùng kỳ năm trước. Biên lợi nhuận gộp hợp nhất cải thiện từ 31,4% lên mức 34,2% nhờ tối ưu hóa chi phí hạ tầng máy chủ và gia tăng tỷ trọng các hợp đồng phần mềm giá trị cao.
+
+Lũy kế 9 tháng đầu năm 2025, VTC đạt doanh thu thuần 4.120 tỷ đồng (hoàn thành 76,3% kế hoạch doanh thu năm là 5.400 tỷ đồng) và lợi nhuận sau thuế 515 tỷ đồng (hoàn thành 79,2% kế hoạch lợi nhuận cả năm là 650 tỷ đồng).
+
+2. Kết quả theo 3 mảng kinh doanh cốt lõi (Quý III/2025)
+- Mảng Điện toán đám mây (VTC Cloud): Đạt doanh thu 610 tỷ đồng, chiếm 41,2% tổng doanh thu và tăng trưởng 31,0% so với cùng kỳ. Số lượng khách hàng doanh nghiệp vừa và lớn sử dụng dịch vụ lưu trữ tăng thêm 420 khách hàng mới trong quý.
+- Mảng Giải pháp AI doanh nghiệp: Đạt doanh thu 390 tỷ đồng, chiếm 26,4% tổng doanh thu, tăng mạnh 45,8% so với cùng kỳ nhờ nhu cầu triển khai trợ lý ảo chăm sóc khách hàng và xử lý tài liệu tự động trong ngành tài chính - bán lẻ.
+- Mảng Xuất khẩu phần mềm: Đạt doanh thu 480 tỷ đồng, chiếm 32,4% tổng doanh thu, tăng 11,6% so với cùng kỳ, chủ yếu đến từ thị trường Nhật Bản (chiếm 58% doanh thu xuất khẩu) và Singapore (chiếm 27%).
+
+3. Tình hình tài chính và Kế hoạch Quý IV/2025
+Tại ngày 30/09/2025, tổng tài sản của VTC đạt 6.250 tỷ đồng, trong đó tiền và các khoản tương đương tiền cùng tiền gửi ngắn hạn đạt 1.340 tỷ đồng. Dư nợ vay tài chính ngắn hạn và dài hạn ở mức 920 tỷ đồng, tương đương hệ số Nợ vay / Vốn chủ sở hữu là 0,28 lần.
+Trong Quý IV/2025, ban lãnh đạo VTC đặt mục tiêu đạt doanh thu tối thiểu 1.350 tỷ đồng và lợi nhuận sau thuế 150 tỷ đồng để hoàn thành vượt mức kế hoạch cả năm 2025, đồng thời dự kiến đưa trung tâm dữ liệu mới tại Khu Công nghệ cao Hòa Lạc vào vận hành thương mại từ tháng 12/2025 với công suất giai đoạn 1 là 1.200 tủ rack.
