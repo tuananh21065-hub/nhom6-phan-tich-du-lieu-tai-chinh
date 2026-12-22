@@ -1,1 +1,1 @@
-# Nh-m-6---Ph-n-t-ch-d-li-u-t-i-ch-nh-quy-m-l-n
+nhom6-phan-tich-du-lieu-tai-chinh
