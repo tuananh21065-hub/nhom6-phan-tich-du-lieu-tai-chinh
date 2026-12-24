@@ -1,0 +1,55 @@
+name: equara-realtime
+
+x-flink-image: &flink-image
+  image: equara/flink-sql:2.3.1-kafka5.1.0
+  build:
+    context: ./streaming
+
+services:
+  redpanda:
+    image: docker.redpanda.com/redpandadata/redpanda:v26.3.2
+    command:
+      - redpanda
+      - start
+      - --mode=dev-container
+      - --smp=1
+      - --memory=768M
+      - --default-log-level=warn
+      - --kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092
+      - --advertise-kafka-addr=internal://redpanda:9092,external://127.0.0.1:19092
+    ports:
+      - "127.0.0.1:19092:19092"
+    volumes:
+      - redpanda-data:/var/lib/redpanda/data
+    healthcheck:
+      test: ["CMD", "rpk", "cluster", "health", "--exit-when-healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  jobmanager:
+    <<: *flink-image
+    command: jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        rest.address: jobmanager
+        jobmanager.memory.process.size: 1024m
+    ports:
+      - "127.0.0.1:8081:8081"
+    volumes:
+      - ./streaming/pipeline.sql:/opt/equara/pipeline.sql:ro
+
+  taskmanager:
+    <<: *flink-image
+    command: taskmanager
+    depends_on:
+      - jobmanager
+    environment:
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: jobmanager
+        taskmanager.numberOfTaskSlots: 2
+        taskmanager.memory.process.size: 1536m
+
+volumes:
+  redpanda-data:
