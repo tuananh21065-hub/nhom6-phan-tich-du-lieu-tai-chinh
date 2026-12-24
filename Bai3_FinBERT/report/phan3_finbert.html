@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<title>PHẦN 3 - FinBERT Market Intelligence</title>
+</head>
+<body style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;">
+
+<h1 style="font-family:'Times New Roman';font-size:14pt;font-weight:bold;text-align:left;text-transform:uppercase;line-height:1.3;margin-top:4pt;margin-bottom:6pt;">
+PHẦN 3. THU THẬP TIN TỨC GẦN THỜI GIAN THỰC VÀ PHÂN TÍCH CẢM XÚC TÀI CHÍNH ĐA THỊ TRƯỜNG VỚI MÔ HÌNH FINBERT
+</h1>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:8pt;margin-bottom:3pt;">
+3.1. Mục tiêu của chủ đề
+</h2>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Trên thị trường tài chính hiện đại vận hành liên tục, dữ liệu phi cấu trúc như tin tức doanh nghiệp, báo cáo kết quả kinh doanh và quyết định chính sách tiền tệ tác động trực tiếp đến kỳ vọng nhà đầu tư và biến động giá tài sản chỉ trong vài phút. Khác với dữ liệu giá có cấu trúc chuỗi thời gian, tin tức tài chính phân tán trên nhiều nguồn, thường xuyên trùng lặp và giàu sắc thái chuyên ngành. Vì vậy, bài toán tự động thu thập tin tức gần thời gian thực kết hợp mô hình ngôn ngữ chuyên miền tài chính để lượng hóa cảm xúc thị trường có ý nghĩa thực tiễn cao.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Trên nền tảng mã nguồn mở <b>ProsusAI/finBERT</b> (Araci, 2019), nhóm triển khai Chủ đề 3 mở rộng: <i>“Thu thập tin tức gần thời gian thực và phân tích cảm xúc tài chính đa thị trường (Quốc tế, Crypto và Chứng khoán Việt Nam)”</i>. Quá trình đánh giá bản gốc cho thấy 5 hạn chế cần khắc phục: (1) Hugging Face Inference API đã thu phí theo credits; (2) mã gốc chạy CPU mặc định và cắt cụt ở 64 token; (3) giới hạn cứng 512 token của BERT làm mất thông tin khi đọc bài báo dài (&gt;600 từ) hoặc báo cáo PDF; (4) mô hình gốc chỉ hiểu tiếng Anh nên chấm sai tin tức tiếng Việt; và (5) thiếu cơ chế đối chiếu độc lập để chứng minh độ tin cậy. Từ đó, hệ thống <b>FinBERT Market Intelligence (2026 Edition)</b> hướng đến các mục tiêu:
+</p>
+
+<ul style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<li style="margin:2pt 0;"><b>Tối ưu lõi FinBERT trên GPU cục bộ:</b> Chạy miễn phí trên NVIDIA CUDA với FP16 Mixed Precision, nạp offline-first, tăng độ dài xử lý lên 512 token và giữ tương thích 100% với POST / gốc.</li>
+<li style="margin:2pt 0;"><b>Thu thập tin đa nguồn gần thời gian thực:</b> Tổng hợp miễn phí tin Quốc tế (Yahoo Finance, Google News, BBC Business, CNBC) và tin Chứng khoán Việt Nam (CafeF, VnEconomy, Vietstock, VnExpress, Google News VN), lọc trùng lặp và tính trọng số suy giảm theo thời gian.</li>
+<li style="margin:2pt 0;"><b>Bắt từ khóa tài chính &amp; nén ngữ cảnh ≤ 512 token:</b> Chọn lọc các câu giàu từ khóa bullish/bearish, số liệu định lượng và bảo toàn từ phủ định cho văn bản dài, URL bài báo mới nhất và file PDF/TXT/CSV.</li>
+<li style="margin:2pt 0;"><b>Bản địa hóa cho chứng khoán Việt Nam:</b> Chuẩn hóa thuật ngữ chứng khoán nội địa kết hợp dịch tự động Việt → Anh có cache trước khi đưa vào trọng số gốc <i>ProsusAI/finbert</i> (giữ nguyên mã SHA-256).</li>
+<li style="margin:2pt 0;"><b>Xây dựng Dashboard 4 phân hệ &amp; Kiểm chứng 3 lớp:</b> Trực quan hóa Market Sentiment Gauge, quản trị danh mục theo tỷ trọng vốn và đối chiếu chéo với bộ chuẩn học thuật, Alternative.me và giá thực tế Yahoo Finance.</li>
+</ul>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:10pt;margin-bottom:3pt;">
+3.2. Các kỹ thuật và công cụ sử dụng
+</h2>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Hệ thống được thiết kế theo kiến trúc mô-đun hóa gồm 5 tầng: thu thập dữ liệu song song, tiền xử lý ngôn ngữ và nén từ khóa, suy luận học sâu trên GPU (NVIDIA GeForce RTX 2050 4 GB VRAM), máy chủ REST API và Web Dashboard. Các thành phần công nghệ chính được trình bày tại <b>Bảng 3.1</b> và sơ đồ kiến trúc tổng thể tại <b>Hình 3.1</b>.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;font-style:italic;text-align:center;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+Bảng 3.1: Tổng hợp các công nghệ, thư viện và vai trò trong hệ thống
+</p>
+
+<table style="border-collapse:collapse;width:100%;font-family:'Times New Roman';font-size:11.5pt;line-height:1.2;margin-top:3pt;margin-bottom:5pt;">
+<thead>
+<tr style="background-color:#e8eef7;">
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:22%;">Thành phần</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:34%;">Công cụ / Thư viện</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:44%;">Vai trò kỹ thuật</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Học sâu &amp; NLP</b></td>
+<td style="border:1px solid #444;padding:4pt;">Python 3.13, PyTorch 2.6 (+cu124), Transformers 5.18, Safetensors</td>
+<td style="border:1px solid #444;padding:4pt;">Suy luận ProsusAI/finbert trên CUDA FP16, Fast Rust Tokenizer, xác thực SHA-256 trọng số.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Xử lý dữ liệu</b></td>
+<td style="border:1px solid #444;padding:4pt;">NumPy 2.5, Pandas 3.0, Scikit-learn 1.9, PyPDF 6.20</td>
+<td style="border:1px solid #444;padding:4pt;">Tính xác suất Softmax, độ lệch chuẩn phân hóa σ, đọc báo cáo PDF/CSV/TXT chuẩn UTF-8.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Thu thập &amp; Bảo mật</b></td>
+<td style="border:1px solid #444;padding:4pt;">HTTPX 0.28, ThreadPoolExecutor, DefusedXML, SSRF Guard</td>
+<td style="border:1px solid #444;padding:4pt;">Gọi đa luồng RSS/API giá, phân tích XML an toàn chống XXE, chặn IP nội bộ khi đọc URL.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Web Server &amp; UI</b></td>
+<td style="border:1px solid #444;padding:4pt;">Flask 3.1, Flask-CORS, HTML5/CSS3/JS, SVG Gauge</td>
+<td style="border:1px solid #444;padding:4pt;">Cung cấp 11 REST API endpoints đa luồng và Dashboard 4 tab tương tác trực tiếp tại cổng 8080.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Kiểm thử &amp; Đóng gói</b></td>
+<td style="border:1px solid #444;padding:4pt;">Pytest 9.1, Docker CUDA, PowerShell Launcher</td>
+<td style="border:1px solid #444;padding:4pt;">14 ca kiểm thử tự động từ lõi NLP đến RSS sống, khởi chạy 1 lệnh qua start.ps1.</td>
+</tr>
+</tbody>
+</table>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Mã nguồn được tách thành các mô-đun độc lập: finbert/finbert.py (lõi mô hình &amp; hàm predict), finbert/engine.py (engine GPU có LRU cache và xác thực SHA-256), finbert/keywords.py (bắt từ khóa &amp; nén ≤ 512 token), finbert/news.py (thu thập RSS &amp; đọc URL), finbert/vietnamese.py (từ điển &amp; dịch VI→EN), finbert/verification.py (kiểm chứng 3 lớp), main.py, web/index.html, scripts/predict.py, scripts/verify.py và tests/test_finbert.py.
+</p>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.1]:</b> Chèn sơ đồ kiến trúc tổng thể hệ thống (Nguồn tin Quốc tế &amp; VN → Khử trùng &amp; Dịch VI→EN → Bắt Keyword &amp; Nén ≤ 512 token → GPU FinBERT RTX 2050 → REST API &amp; Dashboard 4 tab).<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.1: Kiến trúc tổng thể hệ thống FinBERT Market Intelligence (2026 Edition).</b>
+</td>
+</tr></tbody>
+</table>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:10pt;margin-bottom:3pt;">
+3.3. Cách thức thu thập, xử lý và phân tích dữ liệu
+</h2>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.3.1. Nguồn dữ liệu tin tức đa thị trường và dữ liệu đối chiếu
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Kế thừa mô hình tổng hợp đa nguồn (tin doanh nghiệp, tin vĩ mô và nguồn dự phòng) nhưng tối ưu hóa để vận hành hoàn toàn miễn phí không cần khóa API trả phí (vẫn hỗ trợ cắm thêm EODHD_API_KEY và ALPHAVANTAGE_API_KEY qua .env), hệ thống kết nối trực tiếp các nguồn dữ liệu trình bày ở <b>Bảng 3.2</b>.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;font-style:italic;text-align:center;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+Bảng 3.2: Danh mục nguồn dữ liệu trực tiếp và tập dữ liệu chuẩn
+</p>
+
+<table style="border-collapse:collapse;width:100%;font-family:'Times New Roman';font-size:11.5pt;line-height:1.2;margin-top:3pt;margin-bottom:5pt;">
+<thead>
+<tr style="background-color:#e8eef7;">
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:25%;">Nguồn dữ liệu</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:17%;">Định dạng</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:58%;">Phạm vi &amp; Dữ liệu thu thập</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Yahoo Finance &amp; Google News (EN)</b></td>
+<td style="border:1px solid #444;padding:4pt;">RSS 2.0 XML</td>
+<td style="border:1px solid #444;padding:4pt;">Tin vi mô cổ phiếu Mỹ (NVDA, AAPL, MSFT, TSLA, SPY), Crypto (BTC, ETH), Vàng và chủ đề Fed/AI.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>BBC Business &amp; CNBC Finance</b></td>
+<td style="border:1px solid #444;padding:4pt;">RSS 2.0 XML</td>
+<td style="border:1px solid #444;padding:4pt;">Tin kinh tế vĩ mô toàn cầu, lạm phát, lãi suất ngân hàng trung ương (Global Macro Pulse).</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>CafeF, VnEconomy, Vietstock, VnExpress &amp; Google News VN</b></td>
+<td style="border:1px solid #444;padding:4pt;">RSS 2.0 XML (Tiếng Việt)</td>
+<td style="border:1px solid #444;padding:4pt;">Phủ sóng VN-Index, 50+ mã bluechip (FPT, HPG, VCB, TCB, MBB, SSI, VNM, MWG, VIC...) và mọi mã 3 ký tự HOSE/HNX.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Alternative.me &amp; Yahoo Chart API</b></td>
+<td style="border:1px solid #444;padding:4pt;">REST JSON</td>
+<td style="border:1px solid #444;padding:4pt;">Chỉ số Crypto Fear &amp; Greed (0–100, chuỗi 7 ngày) và giá thực tế 1D/5D (gồm cổ phiếu .VN) để đối chiếu độc lập.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Financial PhraseBank &amp; examples.csv</b></td>
+<td style="border:1px solid #444;padding:4pt;">CSV gán nhãn</td>
+<td style="border:1px solid #444;padding:4pt;">Tập chuẩn 6 câu gốc của ProsusAI và 12 câu chuẩn học thuật kèm bẫy phủ định dùng kiểm chứng Accuracy/F1.</td>
+</tr>
+</tbody>
+</table>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.3.2. Quy trình thu thập song song, khử trùng lặp và lưu trữ
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Mô-đun NewsAggregator gửi đồng thời các yêu cầu HTTP qua ThreadPoolExecutor (timeout 8 giây), phân tích XML an toàn bằng defusedxml, loại bỏ thẻ HTML và tách riêng tên tòa soạn. Để tránh tình trạng một bản tin đăng lại trên nhiều báo bị chấm điểm lặp, các bài viết được sắp xếp từ mới nhất đến cũ nhất theo tuổi bài (age_hours tính theo UTC), sau đó khử trùng lặp bằng so khớp chuẩn hóa và độ tương đồng tập từ <b>Jaccard</b> với ngưỡng J(A, B) ≥ 0,72. Riêng mã cổ phiếu Việt Nam được lọc theo ranh giới từ chính xác theo mã hoặc tên doanh nghiệp (ngăn mã FTS bị trộn vào FPT). Ngoài RSS, hàm fetch_article_from_url cho phép đọc toàn văn bài báo từ URL (tích hợp SSRF Guard chặn IP nội bộ/localhost, bóc tách thẻ &lt;article&gt;/&lt;main&gt;và bỏ đoạn cookie/quảng cáo) và trích xuất trực tiếp file .pdf, .txt, .csv chuẩn UTF-8.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Dữ liệu thời gian thực được thu thập và thử nghiệm trong giai đoạn 11–12/2026. Hệ thống vận hành 3 lớp bộ nhớ đệm trong RAM: <b>News TTL Cache</b> (300 giây, tránh gửi yêu cầu quá tải tới RSS), <b>Inference LRU Cache</b> (2.048 mục) và <b>Translation LRU Cache</b> (4.096 mục). Kết quả phân tích xuất được sang file .csv (có BOM UTF-8 mở chuẩn trên Excel, sửa lỗi font tiếng Việt/dấu nháy của bản gốc) và .json chứa đầy đủ xác suất, điểm cảm xúc và từ khóa.
+</p>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.3.3. Xử lý tin tiếng Việt và chuẩn hóa thuật ngữ chứng khoán Việt Nam
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Do ProsusAI/finbert được huấn luyện thuần tiếng Anh, thử nghiệm đưa trực tiếp câu <i>“Lợi nhuận quý 3 của FPT báo lãi kỷ lục tăng 25%, khối ngoại mua ròng mạnh giúp cổ phiếu tăng trần.”</i> khiến mô hình dự đoán sai thành <b>neutral (+0,1098)</b>. Để hỗ trợ toàn bộ cổ phiếu sàn HOSE/HNX mà vẫn bảo toàn nguyên vẹn trọng số gốc SHA-256, mô-đun finbert/vietnamese.py áp dụng quy trình <b>Translate-then-Score có chuẩn hóa thuật ngữ</b>: tự động phát hiện văn bản tiếng Việt, thay thế trước hơn 30 cụm thành ngữ chứng khoán đặc thù (<b>Bảng 3.3</b>) sang cách diễn đạt tài chính chuẩn tiếng Anh, sau đó dịch đa luồng theo từng khối ≤ 1.100 ký tự (kèm API dự phòng MyMemory) và hiển thị công khai bản dịch đối chiếu trên giao diện. Sau khi áp dụng, câu ví dụ trên được dự đoán chuẩn xác thành <b>positive (+0,9307)</b>.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;font-style:italic;text-align:center;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+Bảng 3.3: Một số thành ngữ chứng khoán Việt Nam được chuẩn hóa trước khi đưa vào FinBERT
+</p>
+
+<table style="border-collapse:collapse;width:100%;font-family:'Times New Roman';font-size:11.5pt;line-height:1.2;margin-top:3pt;margin-bottom:5pt;">
+<thead>
+<tr style="background-color:#e8eef7;">
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:29%;">Thuật ngữ chứng khoán VN</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:49%;">Chuẩn hóa tiếng Anh tài chính</th>
+<th style="border:1px solid #444;padding:4pt;text-align:center;font-weight:bold;width:22%;">Cực tính</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #444;padding:4pt;">tăng trần, kịch trần, tím lịm</td>
+<td style="border:1px solid #444;padding:4pt;">surged strongly to the daily upper price limit</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;">Tích cực</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;">giảm sàn, nằm sàn, bán tháo</td>
+<td style="border:1px solid #444;padding:4pt;">plunged sharply to the daily lower limit / heavy sell-off</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;">Tiêu cực</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;">khối ngoại mua ròng / bán ròng</td>
+<td style="border:1px solid #444;padding:4pt;">foreign investors net buying / heavy net selling</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;">Tích cực / Tiêu cực</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;">báo lãi kỷ lục / lỗ ròng</td>
+<td style="border:1px solid #444;padding:4pt;">reported record surging profit / heavy net losses</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;">Tích cực / Tiêu cực</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;">nợ xấu tăng, vỡ nợ trái phiếu</td>
+<td style="border:1px solid #444;padding:4pt;">rising non-performing loans / bond payment default</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;">Tiêu cực</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;">call margin, giải chấp cổ phiếu</td>
+<td style="border:1px solid #444;padding:4pt;">forced margin call liquidation</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;">Tiêu cực</td>
+</tr>
+</tbody>
+</table>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:10pt;margin-bottom:3pt;">
+3.4. Mô hình phân tích, tối ưu hóa và kiểm chứng thực nghiệm
+</h2>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.4.1. Kiến trúc FinBERT và các nâng cấp hiệu năng so với mã nguồn gốc
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<b>FinBERT (ProsusAI/finbert)</b> là Small Language Model (~110 triệu tham số) dựa trên kiến trúc BERT-base 12 tầng Encoder, 12 attention head, kích thước vector ẩn 768 và giới hạn vị trí 512 token. Mô hình được tiếp tục tiền huấn luyện trên tập tin tài chính Reuters TRC2 và tinh chỉnh trên Financial PhraseBank cho đầu phân loại 3 lớp (positive, negative, neutral). So với mã gốc năm 2019, nhóm đã khắc phục triệt để các nút thắt kỹ thuật: tự động kích hoạt GPU CUDA + <b>FP16 Mixed Precision</b>, thay vòng lặp mã hóa 64 token bằng Fast Rust Tokenizer với <b>Dynamic Padding</b> lên đến 512 token, nạp mô hình <b>offline-first</b> rút thời gian khởi động từ ~20 giây còn 1,19 giây, xây dựng bộ tách câu bảo toàn viết tắt/số liệu tài chính (U.S., Inc., EUR86.4m), sửa lỗi np.squeeze khi batch có 1 câu và bảo vệ GPU đa luồng bằng threading.Lock() (tổng hợp tại <b>Bảng 3.4</b>).
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;font-style:italic;text-align:center;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+Bảng 3.4: So sánh mã nguồn ProsusAI/finBERT gốc (2019) và phiên bản tối ưu hóa (2026)
+</p>
+
+<table style="border-collapse:collapse;width:100%;font-family:'Times New Roman';font-size:11.5pt;line-height:1.2;margin-top:3pt;margin-bottom:5pt;">
+<thead>
+<tr style="background-color:#e8eef7;">
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:24%;">Tiêu chí</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:34%;">Bản gốc ProsusAI/finBERT (2019)</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:42%;">Phiên bản tối ưu hóa (2026)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Phần cứng &amp; Tốc độ</b></td>
+<td style="border:1px solid #444;padding:4pt;">Mặc định CPU, batch_size=5, khởi động ~20 s</td>
+<td style="border:1px solid #444;padding:4pt;">Tự nhận GPU RTX 2050 + FP16, batch_size=32, nạp 1,19 s</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Ngữ cảnh &amp; Bài dài</b></td>
+<td style="border:1px solid #444;padding:4pt;">Cắt cụt cứng ở 64 token</td>
+<td style="border:1px solid #444;padding:4pt;">256–512 token + Bắt keyword nén bài dài (&gt;600 từ) về ≤ 512t</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Dữ liệu &amp; Ngôn ngữ</b></td>
+<td style="border:1px solid #444;padding:4pt;">File .txt tiếng Anh (lỗi UTF-8 Windows)</td>
+<td style="border:1px solid #444;padding:4pt;">RSS sống Quốc tế &amp; VN, đọc URL, PDF/CSV/TXT, tự dịch VI→EN</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>API, UI &amp; Kiểm chứng</b></td>
+<td style="border:1px solid #444;padding:4pt;">1 endpoint POST /, không UI, không test</td>
+<td style="border:1px solid #444;padding:4pt;">11 REST API, Dashboard 4 tab, kiểm chứng 3 lớp, 14 test pytest</td>
+</tr>
+</tbody>
+</table>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.4.2. Thuật toán bắt từ khóa tài chính và nén ngữ cảnh ≤ 512 token
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Vì một bài báo tài chính 600–2.000 từ thường tương đương 750–2.600 WordPiece token, việc cắt cụt ở 512 token làm mất phần kết luận và triển vọng (guidance), trong khi tách từ đơn rời rạc lại đánh mất từ phủ định (ví dụ <i>“did not beat expectations”</i>). Mô-đun finbert/keywords.py giải quyết vấn đề này qua 4 bước (<b>Hình 3.2</b>): (1) bắt 4 nhóm tín hiệu gồm <i>Bullish</i> (raised guidance, beat expectations, share buyback...), <i>Bearish</i> (profit warning, cut guidance, tariff, layoffs...), <i>Catalyst</i> và <i>Định lượng</i> (+28%, $38.4B, bps, Q1–Q4) kèm nhận diện từ phủ định/tương phản (not, failed to, despite, however); (2) chấm mật độ tín hiệu từng câu Salience = Score_kw / (N_words)^0.35 + Bonus_position, <b>khử trùng câu lặp và loại bỏ các câu nền hành chính không chứa từ khóa tài chính</b> nhằm tránh pha loãng cảm xúc về neutral; (3) chọn tham lam các câu trọng yếu nhất vừa khít ≤ 510 WordPiece token nội dung rồi khôi phục đúng thứ tự đọc ban đầu để bảo toàn mạch lập luận; và (4) hỗ trợ 4 chế độ (keyword_focus, keyword_only, head_tail, full_sentences) cùng tính năng bắt từ khóa nóng theo độ mới (extract_latest_news_keywords gắn cờ 🔥 cho 3 bài mới nhất).
+</p>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.2]:</b> Chèn lưu đồ thuật toán nén 512 token (Văn bản &gt;600 từ / URL / PDF → Tách câu &amp; Đếm WordPiece → Bắt 4 nhóm Keyword + Phủ định → Lọc câu nhiễu/trùng → Đóng gói ≤ 510 token theo thứ tự đọc → Chốt cảm xúc 1 lượt bằng FinBERT GPU).<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.2: Lưu đồ thuật toán bắt từ khóa tài chính và nén ngữ cảnh trong giới hạn 512 token.</b>
+</td>
+</tr></tbody>
+</table>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.4.3. Hệ thống công thức lượng hóa tín hiệu thị trường và danh mục
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Đầu ra xác suất của FinBERT được chuyển hóa thành 5 chỉ báo định lượng phục vụ quyết định đầu tư và quản trị rủi ro:
+</p>
+
+<ul style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<li style="margin:2pt 0;"><b>Điểm cảm xúc ròng:</b> S_i = P_i(positive) − P_i(negative) ∈ [−1, +1].</li>
+<li style="margin:2pt 0;"><b>Trọng số suy giảm theo thời gian:</b> Với tuổi bài t_i (giờ) và chu kỳ bán rã H ∈ {6h, 24h, 72h}, trọng số w_i = exp(−ln(2) · t_i / H) giúp tin nóng trong phiên chi phối mạnh hơn tin cũ; điểm tổng hợp S_weighted = Σ(w_i · S_i) / Σ(w_i).</li>
+<li style="margin:2pt 0;"><b>Thước đo Market Sentiment Gauge (0–100):</b> Gauge = (S_weighted + 1) × 50, phân thành 5 vùng: <i>Strong Bearish</i> (0–25), <i>Bearish</i> (25–42), <i>Neutral</i> (42–58), <i>Bullish</i> (58–75) và <i>Strong Bullish</i> (75–100).</li>
+<li style="margin:2pt 0;"><b>Độ phân hóa rủi ro tin tức:</b> σ = sqrt((1/N) · Σ(S_i − S̄)²), trong đó σ &lt; 0,30 là đồng thuận cao, 0,30 ≤ σ &lt; 0,55 là trung bình và σ ≥ 0,55 cảnh báo tin tức phân hóa mạnh (rủi ro biến động cao).</li>
+<li style="margin:2pt 0;"><b>Cảm xúc Danh mục theo tỷ trọng vốn:</b> S_portfolio = Σ(W_k · S_k) / Σ(W_k), tự động bật cảnh báo rủi ro cho tài sản có S_k ≤ −0,35 hoặc σ ≥ 0,55.</li>
+</ul>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.4.4. Khung kiểm chứng 3 lớp và kết quả thực nghiệm
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Mô-đun finbert/verification.py và tests/test_finbert.py kiểm định hệ thống theo 3 lớp độc lập: (1) <b>Toàn vẹn bản gốc:</b> kiểm tra mã băm SHA-256 của model.safetensors khớp tuyệt đối Hugging Face (e5897858...57a9f00) và sai số số học FP16 trên câu mẫu chỉ |Δ| = 0,000040; (2) <b>Benchmark tập chuẩn &amp; nén 512 token:</b> chấm 18 câu chuẩn (6 câu examples.csv gốc + 12 câu Financial PhraseBank và bẫy phủ định) đạt <b>18/18 (100%), Macro-F1 = 1,0000</b> (so với mốc công bố của Araci, 2019 là 97% trên tập đồng thuận 100% và 86% toàn tập), thử nghiệm bài Motley Fool ngày 13/12/2026 về Apple vs. Intel (452 từ / 577 token → nén 487/512 token) bắt chuẩn các từ khóa revenue (×8), sales (×4), growth (×3), cloud (×2) và chốt POSITIVE (+0,9006); (3) <b>Đối chiếu thị trường sống (22/12/2026):</b> Alternative.me Crypto Fear &amp; Greed (12/100 — Extreme Fear) cùng chiều bi quan với FinBERT BTC (36,5/100 — Bearish), giá Yahoo Finance ghi nhận NVDA = 141,44 USD (+14,42% 5D) và FPT.VN = 47.400 VND (−2,67% 5D). Kết quả chi tiết được tổng hợp tại <b>Bảng 3.5</b> và minh họa tại <b>Hình 3.3</b>.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;font-style:italic;text-align:center;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+Bảng 3.5: Tổng hợp kết quả kiểm chứng thực nghiệm trên NVIDIA GeForce RTX 2050
+</p>
+
+<table style="border-collapse:collapse;width:100%;font-family:'Times New Roman';font-size:11.5pt;line-height:1.2;margin-top:3pt;margin-bottom:5pt;">
+<thead>
+<tr style="background-color:#e8eef7;">
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:32%;">Hạng mục kiểm chứng</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:50%;">Kết quả đo thực tế</th>
+<th style="border:1px solid #444;padding:4pt;text-align:center;font-weight:bold;width:18%;">Đánh giá</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>SHA-256 &amp; Sai số FP16</b></td>
+<td style="border:1px solid #444;padding:4pt;">Khớp 100% HF Hub; +0,915774 vs +0,915734 (|Δ| = 0,000040)</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Benchmark 18 câu chuẩn</b></td>
+<td style="border:1px solid #444;padding:4pt;">6/6 examples.csv + 12/12 PhraseBank &amp; phủ định (100%, F1=1,0)</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Hiệu năng GPU RTX 2050</b></td>
+<td style="border:1px solid #444;padding:4pt;">Nạp cache 1,19 s; chấm 5 bài báo NVDA hết 53,01 ms</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Nén bài dài &gt;600 từ → ≤512t</b></td>
+<td style="border:1px solid #444;padding:4pt;">617 từ (795t) → 67/512t (25 keywords), Positive (+0,9297)</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Bài báo URL Motley Fool</b></td>
+<td style="border:1px solid #444;padding:4pt;">452 từ (577t) → 487/512t, Positive (+0,9006, Gauge 95,0)</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Tin tiếng Việt (FPT tăng trần)</b></td>
+<td style="border:1px solid #444;padding:4pt;">Bắt 3 thuật ngữ VN → Positive (+0,9307 vs +0,1098 trước sửa)</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;"><b>Kiểm thử tự động pytest</b></td>
+<td style="border:1px solid #444;padding:4pt;">14 / 14 ca kiểm thử thành công (bao gồm RSS sống &amp; giá .VN)</td>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>ĐẠT</b></td>
+</tr>
+</tbody>
+</table>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.3]:</b> Chụp cửa sổ PowerShell chạy lệnh python -m pytest -v (hiển thị <b>14 passed</b>) và lệnh python scripts/verify.py --symbol NVDA (hiển thị <b>18/18 100%, SHA-256 VERIFIED, Drift 0.000040</b>).<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.3: Kết quả kiểm thử tự động pytest (14/14 PASSED) và báo cáo xác thực trên PowerShell.</b>
+</td>
+</tr></tbody>
+</table>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:10pt;margin-bottom:3pt;">
+3.5. Xây dựng Dashboard và Ứng dụng trực quan
+</h2>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.5.1. Thiết kế REST API và công cụ dòng lệnh (CLI)
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Máy chủ main.py phục vụ đồng thời Web Dashboard tại GET / và 11 REST API endpoints trả về JSON chuẩn hóa (<b>Bảng 3.6</b>), duy trì tương thích ngược hoàn toàn với POST / gốc để tích hợp dễ dàng với ứng dụng di động hoặc kịch bản tự động. Song song đó, hệ thống cung cấp scripts/predict.py (xử lý file .txt/.csv/.pdf qua CLI), scripts/verify.py, tập lệnh 1 bước start.ps1 và Dockerfile CUDA.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;font-style:italic;text-align:center;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+Bảng 3.6: Danh mục các REST API Endpoints chính của hệ thống
+</p>
+
+<table style="border-collapse:collapse;width:100%;font-family:'Times New Roman';font-size:11.5pt;line-height:1.2;margin-top:3pt;margin-bottom:5pt;">
+<thead>
+<tr style="background-color:#e8eef7;">
+<th style="border:1px solid #444;padding:4pt;text-align:center;font-weight:bold;width:12%;">Method</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:34%;">Endpoint</th>
+<th style="border:1px solid #444;padding:4pt;text-align:left;font-weight:bold;width:54%;">Chức năng</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>GET / POST</b></td>
+<td style="border:1px solid #444;padding:4pt;">/ và /api/health, /api/docs</td>
+<td style="border:1px solid #444;padding:4pt;">Dashboard 4 tab, API tương thích gốc POST /, trạng thái GPU/SHA-256 và tài liệu API.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>POST</b></td>
+<td style="border:1px solid #444;padding:4pt;">/api/analyze, /api/analyze/keywords</td>
+<td style="border:1px solid #444;padding:4pt;">Phân tích câu/đoạn Anh–Việt, bắt keyword &amp; nén ngữ cảnh ≤ 512 token.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>POST</b></td>
+<td style="border:1px solid #444;padding:4pt;">/api/analyze/file, /api/analyze/url</td>
+<td style="border:1px solid #444;padding:4pt;">Upload báo cáo PDF/TXT/CSV hoặc đọc toàn văn bài báo mới nhất từ URL.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>GET</b></td>
+<td style="border:1px solid #444;padding:4pt;">/api/market/news, /macro, /latest-article</td>
+<td style="border:1px solid #444;padding:4pt;">Quét tin sống Quốc tế &amp; VN (?market=vn), vĩ mô toàn cầu và tự tìm bài mới nhất.</td>
+</tr>
+<tr>
+<td style="border:1px solid #444;padding:4pt;text-align:center;"><b>POST / GET</b></td>
+<td style="border:1px solid #444;padding:4pt;">/api/portfolio/analyze, /api/verify/*</td>
+<td style="border:1px solid #444;padding:4pt;">Ma trận danh mục theo tỷ trọng %, benchmark 18 mẫu và đối chiếu giá/F&amp; G sống.</td>
+</tr>
+</tbody>
+</table>
+
+<h3 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:5pt;margin-bottom:3pt;">
+3.5.2. Trực quan hóa trên 4 phân hệ chức năng của Web Dashboard
+</h3>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Giao diện web/index.html được thiết kế theo phong cách bảng điều khiển tài chính với thanh thông số phần cứng (GPU RTX 2050 FP16) và nhãn SHA-256 Verified trực tiếp ở đầu trang, gồm 4 phân hệ tương tác:
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<b>(1) Tab Live Market Pulse:</b> Hỗ trợ chuyển đổi linh hoạt giữa thị trường Quốc tế (NVDA, AAPL, BTC, Gold, Fed) và <b>Chứng khoán Việt Nam</b> (11 nút chọn nhanh VN-Index, FPT, HPG, VCB, TCB, SSI, MWG...) cùng tùy chọn chu kỳ bán rã 6h/24h/72h. Màn hình hiển thị đồng hồ SVG <b>Market Sentiment Gauge (0–100)</b>, hộp <b>Từ khóa nóng từ các bài báo mới nhất</b> gắn cờ 🔥, danh sách từng tin kèm bản dịch tiếng Anh đối chiếu, thẻ thuật ngữ Việt Nam, nút đọc toàn bài và xuất CSV (<b>Hình 3.4</b> và <b>Hình 3.5</b>).
+</p>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.4]:</b> Mở http://127.0.0.1:8080/ → tại <b>Tab 1</b> chọn <b>NVDA</b> hoặc <b>AAPL</b>, chụp đồng hồ Market Sentiment Gauge, các thẻ KPI và hộp Từ khóa nóng từ bài báo mới nhất.<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.4: Giao diện Tab 1 (Live Market Pulse) phân tích cảm xúc và từ khóa nóng cổ phiếu quốc tế.</b>
+</td>
+</tr></tbody>
+</table>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.5]:</b> Tại <b>Tab 1</b> chọn <b>FPT</b> hoặc <b>HPG</b> ở hàng <i>🇻🇳 Việt Nam</i>, chụp danh sách tin CafeF/Vietstock/VnEconomy kèm dòng bản dịch tiếng Anh đối chiếu và thẻ thuật ngữ.<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.5: Giao diện Tab 1 ở chế độ Chứng khoán Việt Nam với cơ chế tự động dịch Việt→Anh minh bạch.</b>
+</td>
+</tr></tbody>
+</table>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<b>(2) Tab Văn bản, URL bài báo &amp; PDF:</b> Cho phép dán link URL bài báo mới nhất, nhập văn bản Anh/Việt (có bộ đếm từ/token trực tiếp) hoặc kéo thả báo cáo PDF/TXT/CSV. Giao diện hiển thị banner thông báo dịch tiếng Việt, thanh nén ngân sách 512 token, đám mây từ khóa 4 màu, khung xem trước văn bản đã nén và bảng chi tiết từng câu gắn nhãn ⭐ Chọn vào cửa sổ 512 token (<b>Hình 3.6</b>).
+</p>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.6]:</b> Chuyển sang <b>Tab 2</b>, bấm nút mẫu <i>📰 Bài dài ~620 từ (EN)</i> hoặc dán link bài báo mới nhất, chụp thanh ngân sách 512 token, đám mây từ khóa và bảng chi tiết từng câu.<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.6: Giao diện Tab 2 minh họa cơ chế bắt từ khóa và nén bài báo dài về giới hạn 512 token.</b>
+</td>
+</tr></tbody>
+</table>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<b>(3) Tab Ma trận Danh mục đầu tư:</b> Cung cấp 4 danh mục mẫu (<i>VN Bluechips FPT/HPG/VCB/SSI</i>, <i>VN Ngân hàng &amp; Bán lẻ</i>, <i>AI &amp; Tech US</i>, <i>Global Core</i>) và form thêm mã kèm tỷ trọng %. Hệ thống tự động quét tin song song cho toàn bộ mã, tính <b>Weighted Portfolio Gauge</b>, nêu bật mã dẫn dắt tích cực/tiêu cực, bật cảnh báo rủi ro phân hóa và xuất báo cáo CSV (<b>Hình 3.7</b>).
+</p>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.7]:</b> Chuyển sang <b>Tab 3 (Danh mục đầu tư)</b>, chọn <i>🇻🇳 VN Bluechips</i> hoặc <i>🌍 Global Core</i> → bấm <i>🚀 Phân tích toàn bộ danh mục</i> và chụp đồng hồ tổng cùng bảng ma trận tài sản.<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.7: Giao diện Tab 3 (Ma trận Danh mục đầu tư) đánh giá cảm xúc theo tỷ trọng phân bổ vốn.</b>
+</td>
+</tr></tbody>
+</table>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<b>(4) Tab Kiểm chứng &amp; Đối chiếu chuẩn:</b> Cho phép chạy trực tiếp bộ benchmark 18 câu chuẩn (hiển thị bảng Khớp/Lệch, Macro-F1 và sai số SHA-256/FP16) và đối chiếu sống với giá 1D/5D trên Yahoo Finance (gồm cả mã .VN), Alternative.me Crypto Fear &amp; Greed cùng tùy chọn Alpha Vantage AI (<b>Hình 3.8</b>).
+</p>
+
+<table style="border-collapse:collapse;width:100%;margin:6pt 0;">
+<tbody><tr>
+<td style="border:1.5px solid #d97706;background-color:#fff8dc;padding:6pt 8pt;font-family:'Times New Roman';font-size:12pt;line-height:1.25;text-align:left;">
+<b style="color:#b45309;">[GHI CHÚ GẮN ẢNH — HÌNH 3.8]:</b> Chuyển sang <b>Tab 4 (Kiểm chứng &amp; Đối chiếu chuẩn)</b>, bấm cả hai nút <i>▶️ Chạy kiểm chứng chuẩn</i> và <i>🔄 Đối chiếu trực tiếp</i> (chọn NVDA hoặc 🇻🇳 FPT) rồi chụp kết quả PASS 18/18 và 3 thẻ đối chiếu.<br>
+<i>Chú thích dưới ảnh:</i> <b>Hình 3.8: Giao diện Tab 4 xác thực độ chính xác mô hình (18/18) và đối chiếu thị trường thực tế.</b>
+</td>
+</tr></tbody>
+</table>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:10pt;margin-bottom:3pt;">
+3.6. Kết luận
+</h2>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Hệ thống <b>FinBERT Market Intelligence (2026 Edition)</b> đã hoàn thành đầy đủ mục tiêu của Chủ đề 3 về thu thập tin tức gần thời gian thực và phân tích cảm xúc tài chính đa thị trường. Bằng việc khai thác GPU NVIDIA RTX 2050 FP16 cục bộ miễn phí (nạp model 1,19 giây, chấm 5 bài báo trong 53 ms), thiết kế thuật toán bắt từ khóa nén văn bản dài về ≤ 512 token có lọc nhiễu nền và bảo toàn phủ định, mở rộng hỗ trợ 5 nguồn báo Việt Nam kèm từ điển thuật ngữ chứng khoán nội địa mà vẫn giữ nguyên 100% trọng số gốc SHA-256, cùng khung kiểm chứng 3 lớp đạt 18/18 câu chuẩn (Macro-F1 = 1,0000) và 14/14 ca kiểm thử tự động thành công, hệ thống đã chứng minh tính khả thi và độ tin cậy cao.
+</p>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Về tính ứng dụng thực tế, Dashboard 4 phân hệ và hệ thống 11 REST API giúp nhà đầu tư cá nhân và nhóm phân tích rút ngắn đáng kể thời gian tổng hợp tin tức doanh nghiệp, đọc báo cáo PDF dài và giám sát rủi ro phân hóa cảm xúc danh mục. Tuy nhiên, cần lưu ý rằng điểm cảm xúc tin tức đóng vai trò là tín hiệu định lượng tham khảo hỗ trợ quyết định, không thay thế phân tích cơ bản/kỹ thuật và vẫn phụ thuộc nhất định vào tính ổn định của các nguồn RSS công khai cũng như tốc độ cập nhật tiếng lóng thị trường mới.
+</p>
+
+<h2 style="font-family:'Times New Roman';font-size:13pt;font-weight:bold;line-height:1.3;margin-top:10pt;margin-bottom:3pt;">
+3.7. Đề xuất phát triển
+</h2>
+
+<p style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+Trong giai đoạn tiếp theo, hệ thống có thể được mở rộng theo năm hướng chính nhằm tiệm cận chuẩn vận hành dữ liệu tài chính quy mô lớn:
+</p>
+
+<ol style="font-family:'Times New Roman';font-size:13pt;line-height:1.3;text-align:justify;margin:3pt 0;">
+<li style="margin:2pt 0;"><b>Tích hợp đường ống streaming (Redpanda/Kafka + Apache Flink):</b> Đồng bộ luồng giá theo giây/phút song song luồng tin tức FinBERT để đo độ trễ phản ứng giá và phát hiện phân kỳ cảm xúc – giá ngay trong phiên.</li>
+<li style="margin:2pt 0;"><b>Lưu trữ chuỗi thời gian và kiểm thử ngược (Backtesting):</b> Tích hợp TimescaleDB hoặc SQLite/PostgreSQL lưu lịch sử Market Gauge, độ phân hóa σ và giá đóng cửa nhằm đánh giá hiệu quả sinh lời (Sharpe Ratio, Maximum Drawdown) của chiến lược đầu tư theo cảm xúc.</li>
+<li style="margin:2pt 0;"><b>Phân tích cảm xúc cấp thực thể (Entity-Level Sentiment):</b> Bổ sung nhận diện thực thể (NER) để tách riêng cảm xúc cho từng doanh nghiệp trong các bài báo so sánh đa mã (ví dụ bài báo đồng thời nhắc đến Apple và Intel).</li>
+<li style="margin:2pt 0;"><b>Tinh chỉnh mô hình tài chính tiếng Việt chuyên sâu (PhoBERT-Finance / LoRA):</b> Xây dựng tập dữ liệu gán nhãn tin tức sàn HOSE/HNX để suy luận trực tiếp tiếng Việt hoặc kết hợp (ensemble) cùng FinBERT.</li>
+<li style="margin:2pt 0;"><b>Cảnh báo rủi ro danh mục tự động:</b> Chạy tác vụ nền định kỳ gửi cảnh báo qua Telegram/Email ngay khi cổ phiếu trong danh mục rơi vào vùng <i>Strong Bearish</i> (Gauge &lt; 25) hoặc có độ phân hóa rủi ro cao (σ ≥ 0,55).</li>
+</ol>
+
+</body>
+</html>

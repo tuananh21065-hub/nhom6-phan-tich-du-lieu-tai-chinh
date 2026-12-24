@@ -1,0 +1,24 @@
+# Core ML & NLP
+torch>=2.0.0
+transformers>=4.40.0
+huggingface-hub>=0.23.0
+safetensors>=0.4.0
+numpy>=1.26.0
+pandas>=2.2.0
+scikit-learn>=1.4.0
+nltk>=3.8.1
+tqdm>=4.66.0
+
+# Web Server & REST API
+Flask>=3.0.0
+flask-cors>=4.0.0
+httpx>=0.27.0
+defusedxml>=0.7.1
+python-dotenv>=1.0.0
+
+# Document Analysis (PDF / Excel / CSV)
+pypdf>=4.0.0
+openpyxl>=3.1.0
+
+# Testing
+pytest>=8.0.0
